@@ -1,8 +1,10 @@
 # Notice
 
+The [MIT License](LICENSE) covers only the work of the project team. It does not cover the material below.
+
 ## Course material
 
-`docs/CE316 Project Description.md` is the assignment text of the course CE 316 at Izmir University of Economics. It was not written by the project team and remains the property of its author. It is included only to show the requirements of the project. A future license for this repository will not cover it.
+The assignment text of CE 316 at Izmir University of Economics was written by the course staff. It is not part of the current files and is not covered by the license, including quotations of it in the design notes.
 
 ## Sample submissions
 

@@ -64,7 +64,7 @@ electron/    Main process: windows, IPC handlers and services
 src/         User interface (React)
 shared/      Types and the database schema
 test/        Script that generates sample submissions, and its output
-docs/        Course description, design notes and plans
+docs/        Design notes and plans
 ```
 
 A version tag such as `v1.1.2` starts the workflow that builds the installers and publishes a release. There are no automated tests yet; `test/generate_test_zips.sh` creates sample submissions for manual tests in C, Python, Java and Haskell.
@@ -75,4 +75,4 @@ See the [contributors page](https://github.com/Decuayer/CE316-Project/graphs/con
 
 ## License and third-party material
 
-The team has not chosen a license yet, so no reuse rights are granted for the code. Third-party material is listed in [NOTICE.md](NOTICE.md).
+The team's own code and documents are under the [MIT License](LICENSE). The license does not cover course material or other third-party content; see [NOTICE.md](NOTICE.md).
