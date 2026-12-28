@@ -63,11 +63,17 @@ Built with Electron, React, TypeScript, Tailwind CSS and better-sqlite3.
 electron/    Main process: windows, IPC handlers and services
 src/         User interface (React)
 shared/      Types and the database schema
-test/        Script that generates sample submissions, and its output
+test/        Unit tests, and a script that generates sample submissions
 docs/        Design notes and plans
 ```
 
-A version tag such as `v1.1.2` starts the workflow that builds the installers and publishes a release. There are no automated tests yet; `test/generate_test_zips.sh` creates sample submissions for manual tests in C, Python, Java and Haskell.
+A version tag such as `v1.1.2` starts the workflow that builds the installers and publishes a release.
+
+### Tests
+
+`npm test` runs the unit tests with Vitest. They cover the ZIP import and Clean Up. The user interface and the other services have no automated tests, and no workflow runs the tests on pull requests.
+
+`test/generate_test_zips.sh` creates sample submissions for manual tests in C, Python, Java and Haskell.
 
 ## Contributors
 
