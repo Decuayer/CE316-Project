@@ -1,4 +1,5 @@
 import path from 'path';
+import fs from 'fs/promises';
 import AdmZip from 'adm-zip';
 import { FileService } from './FileService';
 
@@ -38,16 +39,16 @@ export class ZipService {
    * of that directory are extracted directly into `targetDir` so that
    * `targetDir/main.c` is the final path — not `targetDir/20230001/main.c`.
    *
-   * Falls back to raw extraction when the ZIP has multiple top-level entries
-   * or no common root directory.
+   * Otherwise the entries are extracted with their own paths.
+   *
+   * Every entry path is checked before the first file is written, so an archive
+   * with an invalid path is rejected as a whole.
    *
    * Throws if extraction fails.
    */
   async extractZip(zipPath: string, targetDir: string): Promise<void> {
     try {
-      await this.fileService.ensureDir(targetDir);
-      const zip = new AdmZip(zipPath);
-      const entries = zip.getEntries();
+      const entries = new AdmZip(zipPath).getEntries();
 
       // Determine if all entries share a single top-level directory
       const topLevelDirs = new Set<string>();
@@ -55,34 +56,62 @@ export class ZipService {
         const parts = entry.entryName.split('/');
         if (parts[0]) topLevelDirs.add(parts[0]);
       }
+      const prefix = topLevelDirs.size === 1 ? [...topLevelDirs][0] + '/' : '';
 
-      if (topLevelDirs.size === 1) {
-        // Flatten: strip the single top-level directory prefix
-        const prefix = [...topLevelDirs][0] + '/';
-        for (const entry of entries) {
-          const relativePath = entry.entryName.startsWith(prefix)
-            ? entry.entryName.slice(prefix.length)
-            : entry.entryName;
+      const planned = [];
+      for (const entry of entries) {
+        const relativePath = prefix && entry.entryName.startsWith(prefix)
+          ? entry.entryName.slice(prefix.length)
+          : entry.entryName;
 
-          if (!relativePath) continue; // skip the directory entry itself
+        if (!relativePath) continue; // skip the directory entry itself
+        this.assertValidEntryPath(entry.entryName);
+        planned.push({ entry, destPath: this.resolveInside(targetDir, relativePath) });
+      }
 
-          const destPath = path.join(targetDir, relativePath);
-          if (entry.isDirectory) {
-            await this.fileService.ensureDir(destPath);
-          } else {
-            await this.fileService.ensureDir(path.dirname(destPath));
-            const content = entry.getData();
-            const fs = await import('fs/promises');
-            await fs.writeFile(destPath, content);
-          }
+      await this.fileService.ensureDir(targetDir);
+      for (const { entry, destPath } of planned) {
+        if (entry.isDirectory) {
+          await this.fileService.ensureDir(destPath);
+        } else {
+          await this.fileService.ensureDir(path.dirname(destPath));
+          await fs.writeFile(destPath, entry.getData());
         }
-      } else {
-        // No single root → extract as-is
-        zip.extractAllTo(targetDir, true);
       }
     } catch (error: any) {
       throw new Error(`ZIP extraction failed for ${zipPath}: ${error.message}`);
     }
+  }
+
+  /**
+   * Returns the student ID for a ZIP file: its name without the extension.
+   * Throws if the name cannot be used as a folder name.
+   */
+  studentIdFromZip(zipPath: string): string {
+    const studentId = path.basename(zipPath, path.extname(zipPath)).trim();
+    if (!studentId || /^\.+$/.test(studentId)) {
+      throw new Error(`Invalid ZIP file name: ${path.basename(zipPath)}`);
+    }
+    return studentId;
+  }
+
+  /** Accepts only relative entry paths without parent-directory segments. */
+  private assertValidEntryPath(entryName: string): void {
+    const segments = entryName.split(/[\\/]/);
+    if (path.posix.isAbsolute(entryName) || path.win32.isAbsolute(entryName)
+      || /^[a-z]:/i.test(entryName) || segments.includes('..') || entryName.includes('\0')) {
+      throw new Error('Archive contains an invalid entry path');
+    }
+  }
+
+  /** Joins a relative path to a directory and checks that the result is inside it. */
+  private resolveInside(directory: string, relativePath: string): string {
+    const root = path.resolve(directory);
+    const resolved = path.resolve(root, relativePath);
+    if (!resolved.startsWith(root + path.sep)) {
+      throw new Error('Archive contains an invalid entry path');
+    }
+    return resolved;
   }
 
   /**
@@ -97,8 +126,13 @@ export class ZipService {
     const successfulExtractions: string[] = [];
 
     for (const zipFile of zipFiles) {
-      const ext = path.extname(zipFile);
-      const studentId = path.basename(zipFile, ext);
+      let studentId: string;
+      try {
+        studentId = this.studentIdFromZip(zipFile);
+      } catch (error) {
+        console.error(`Skipping ${zipFile} due to error:`, error);
+        continue;
+      }
       const targetDir = path.join(projectSubmissionsDir, studentId);
 
       try {

@@ -116,8 +116,13 @@ export function registerExecutionIpc(ipcMain: IpcMain, dbService: DatabaseServic
 
       const successful: string[] = [];
       for (const filePath of filePaths) {
-        const ext = path.extname(filePath);
-        const studentId = path.basename(filePath, ext);
+        let studentId: string;
+        try {
+          studentId = zipService.studentIdFromZip(filePath);
+        } catch (err) {
+          console.error(`Skipping ${filePath}:`, err);
+          continue;
+        }
         const targetDir = path.join(project.submissionsDir, studentId);
         try {
           await zipService.extractZip(filePath, targetDir);
