@@ -9,6 +9,7 @@ import type {
   DataSource,
 } from '../../shared/types';
 import { FileService } from './FileService';
+import { ArtifactStore } from './ArtifactStore';
 
 const execFileAsync = promisify(execFile);
 
@@ -30,6 +31,7 @@ const execFileAsync = promisify(execFile);
  */
 export class ExecutionService {
   private fileService = new FileService();
+  private artifactStore = new ArtifactStore();
 
   async runAll(project: Project): Promise<ProjectResults> {
     const studentIds = await this.fileService.listDirs(project.submissionsDir);
@@ -45,7 +47,31 @@ export class ExecutionService {
     return { projectId: project.id, runAt, students };
   }
 
+  /** Evaluates one submission and records the files created on the way for the cleanup. */
   async runStudent(studentDir: string, project: Project): Promise<StudentResult> {
+    const before = await this.artifactStore.snapshot(studentDir);
+    let compiled = before;
+    try {
+      return await this.evaluateStudent(studentDir, project, async () => {
+        compiled = await this.artifactStore.snapshot(studentDir);
+      });
+    } finally {
+      try {
+        const after = await this.artifactStore.snapshot(studentDir);
+        await this.artifactStore.record(
+          studentDir, project.configuration.sourceFileExpected, before, compiled, after,
+        );
+      } catch (err) {
+        console.error(`Could not record build artifacts for ${studentDir}:`, err);
+      }
+    }
+  }
+
+  private async evaluateStudent(
+    studentDir: string,
+    project: Project,
+    onCompiled: () => Promise<void>,
+  ): Promise<StudentResult> {
     const studentId = path.basename(studentDir);
     const timestamp = new Date().toISOString();
     const { configuration } = project;
@@ -87,6 +113,7 @@ export class ExecutionService {
         );
         base.compileOutput = stdout + stderr;
         base.compiled = true;
+        await onCompiled();
       } catch (err: any) {
         base.compileOutput = err.stdout ?? '';
         base.compileError = err.code === 'ENOENT'
@@ -143,18 +170,14 @@ export class ExecutionService {
     return { ...base, status: matched ? 'pass' as const : 'fail' as const };
   }
 
+  /**
+   * Deletes files that were created by compiling or running the submissions.
+   * All files that came with a submission are kept.
+   */
   async cleanupArtifacts(project: Project): Promise<void> {
     const studentIds = await this.fileService.listDirs(project.submissionsDir);
-    const sourceFile = project.configuration.sourceFileExpected;
-
     for (const studentId of studentIds) {
-      const studentDir = path.join(project.submissionsDir, studentId);
-      const files = await this.fileService.listFiles(studentDir);
-      for (const file of files) {
-        if (file !== sourceFile) {
-          await this.fileService.deleteFile(path.join(studentDir, file));
-        }
-      }
+      await this.artifactStore.clean(path.join(project.submissionsDir, studentId));
     }
   }
 
