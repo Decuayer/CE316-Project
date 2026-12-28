@@ -144,7 +144,7 @@ const faqItems = [
   },
   {
     q: 'Clean Up button does not seem to work',
-    a: '"Clean Up Artifacts" removes compiled binaries (e.g. a.out, main) and intermediate files from each student folder, keeping only the original source file. If there are no artifacts to remove, it finishes silently. Run evaluation first to produce artifacts.',
+    a: '"Clean Up Artifacts" removes compiled binaries (e.g. a.out, main) and intermediate files from each student folder, and keeps all files that came with the submission. If there are no artifacts to remove, it finishes silently. Run evaluation first to produce artifacts.',
   },
   {
     q: 'I deleted a configuration and now a project shows no config',

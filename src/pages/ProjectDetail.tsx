@@ -457,7 +457,7 @@ export default function ProjectDetail() {
         onClose={() => setConfirmCleanup(false)}
         onConfirm={handleCleanup}
         title="Clean Up Artifacts"
-        message="This will delete all compiled binaries and other build artifacts from each student's folder, keeping only the source file. Continue?"
+        message="This will delete the files created by compiling and running from each student's folder. The submitted files are kept. Continue?"
         confirmText="Clean Up"
         confirmColor="var(--orange)"
       />
